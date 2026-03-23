@@ -21,8 +21,7 @@ import google.generativeai as genai
 # ─── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%H:%M:%S",
+    format="%(message)s",
 )
 logger = logging.getLogger(__name__)
 
@@ -463,6 +462,7 @@ Respond ONLY with JSON:
           generate → validate → confirm → execute → evaluate → repeat
         """
         self.attempts = []
+        user_declined_count = 0
         logger.info("Starting CLI feedback loop (max %d attempts)", self.max_attempts)
 
         final_response = ""
@@ -534,12 +534,21 @@ Respond ONLY with JSON:
                         decision=Decision.CONTINUE,
                     )
                 )
+                user_declined_count += 1
+                # Force terminate if user declines
+                if user_declined_count >= 1:
+                    logger.warning("⚠️  User declined execution. Terminating loop.")
+                    final_response = "Operation cancelled by user. Returning to prompt."
+                    break
                 continue
 
             # ── Step 4: Execute ────────────────────────────────────────────
-            logger.info("⚙️  Executing: %s", command)
+            logger.info("$ %s", command)
             output = self._execute_command(command)
-            logger.info("Output (preview): %s", output[:120])
+            if output:
+                logger.info("%s", output)
+            else:
+                logger.info("(no output)")
 
             # ── Step 5: Evaluate ───────────────────────────────────────────
             logger.info("Evaluating output...")
